@@ -1,3 +1,4 @@
+// ProfileScreen.tsx
 import { useEffect, useState } from "react";
 import { View, TextInput, Button, Image, Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -57,6 +58,50 @@ export default function ProfileScreen() {
     }
   };
 
+  // confirmação antes de deletar
+  const confirmDelete = () => {
+    Alert.alert(
+      "Remover foto",
+      "Tem certeza que quer remover sua foto de perfil?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Sim", style: "destructive", onPress: deleteImage },
+      ],
+      { cancelable: true }
+    );
+  };
+
+  // função que deleta a imagem do storage e atualiza o perfil
+  const deleteImage = async () => {
+    if (!userId) return;
+
+    const fileName = `${userId}.png`;
+    const path = `profile/${fileName}`;
+
+    // remove do bucket
+    const { error } = await supabase.storage.from("galeria").remove([path]);
+
+    if (error) {
+      Alert.alert("Erro ao remover", error.message);
+      return;
+    }
+
+    // atualiza avatar_url no perfil (setando null)
+    const { error: upsertError } = await supabase.from("profiles").upsert({
+      id: userId,
+      avatar_url: null,
+    });
+
+    if (upsertError) {
+      Alert.alert("Erro ao atualizar perfil", upsertError.message);
+      return;
+    }
+
+    // atualiza state local
+    setAvatar(null);
+    Alert.alert("Sucesso", "Foto removida.");
+  };
+
   const salvarPerfil = async () => {
     if (!userId) return;
     const { error } = await supabase
@@ -76,6 +121,7 @@ export default function ProfileScreen() {
       <TextInput placeholder="Descrição" value={descricao} onChangeText={setDescricao} style={{borderWidth:1, marginBottom:10}} />
       {avatar && <Image source={{ uri: avatar }} style={{ width:100, height:100, borderRadius:50, marginBottom:10 }} />}
       <Button title="Selecionar Foto" onPress={pickImage} />
+      {avatar && <Button title="Remover Foto" onPress={confirmDelete} />}
       <Button title="Salvar" onPress={salvarPerfil} />
     </View>
   );
